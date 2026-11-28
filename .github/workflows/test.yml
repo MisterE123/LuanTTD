@@ -662,6 +662,20 @@ jobs:
           lua5.1 tests/town_house_demolition_rc1.lua
           lua5.1 tests/town_growth_rc1_ferry.lua hub-house
           bash tests/town_growth_rc1_ferry_native.sh hub-house
+
+  rc1-town-council-and-construction-parity:
+    runs-on: ubuntu-24.04
+    container: debian:13
+    timeout-minutes: 8
+    steps:
+      - name: Install Lua and Luanti server
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git lua5.1 luanti-server
+          echo /usr/games >> "$GITHUB_PATH"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Clear a full house footprint without deleting transport layers
         run: |
           lua5.1 tests/town_growth_rc1_ferry.lua hub-compound

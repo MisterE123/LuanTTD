@@ -67,6 +67,9 @@ local function inspect(tile)
 end
 assert(inspect(at(11,16)).iron_ore.collects)
 local middle=inspect(at(27,16))
+for _,cargo in ipairs({"water","fruit","maize","food"}) do
+  assert(not middle[cargo],"Temperate-only binding must not list unsupported cargo: "..cargo)
+end
 assert(middle.iron_ore.accepts and middle.steel.collects)
 assert(inspect(at(46,16)).steel.accepts)
 assert(not A.truck_stop(owner,at(11,12)).ok)

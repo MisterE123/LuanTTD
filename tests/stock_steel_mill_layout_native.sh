@@ -2,9 +2,9 @@
 # Actual worker-generated stock steel layouts in the Linux Luanti client.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-# RC1 founding consumes RNG before industries. These ordinary starts
-# generate and level the two different upstream steelmill layouts.
-case ${LUANTTD_QA_STEEL_LAYOUT:-1} in 0) seed=1751;; 1) seed=11;; *) exit 2;; esac
+# Pin the generated worlds, not just their seeds: river generation and
+# town founding advance the RNG before either leveled mill is built.
+case ${LUANTTD_QA_STEEL_LAYOUT:-1} in 0) seed=1751; mill_relief=0;; 1) seed=11; mill_relief=1;; *) exit 2;; esac
 fixture=tests/stock_steel_mill_layout_native.lua
 marker='PASS NATIVE STOCK STEEL MILL'
 if [[ ${LUANTTD_QA_RAIL_GROUND:-0} =~ ^[12]$ ]]; then
@@ -105,6 +105,9 @@ if [[ ${LUANTTD_QA_SHORE_TREES:-0} == 2 ]]; then
 fi
 if [[ ${LUANTTD_QA_COMPANY_HQ:-0} == 1 && ${LUANTTD_QA_OBJECT_AUTOSLOPE:-0} == 1 ]]; then
   printf 'luanttd_qa_object_autoslope = true\n' >>"$out/server.conf"
+fi
+if [[ $fixture == tests/stock_steel_mill_layout_native.lua ]]; then
+  printf 'bayline_generated_map_width = 128\nbayline_generated_map_depth = 128\nbayline_generated_coasts = 0\nbayline_generated_rivers = 0\nbayline_generated_towns = 3\nbayline_generated_relief = %s\n' "$mill_relief" >>"$out/server.conf"
 fi
 printf 'luanttd_qa_rail_ground = %s\n' "${LUANTTD_QA_RAIL_GROUND:-0}" >>"$out/server.conf"
 if [[ ${LUANTTD_QA_ROADSIDE:-0} == 1 ]]; then

@@ -48,7 +48,7 @@ local keys={ship=1,rail=0x4001,air=0xC001}
 for mode,key in pairs(keys) do
   -- Real paid-runtime and packets waiting functions, but a controlled
   -- serialized payload to avoid tying this visual QA to route topology.
-  for i=0,1 do stations[key+i]={host_id=1+i,host_mode=mode,loading_order={},
+  for i=0,1 do stations[key+i]={id=key+i,host_id=1+i,host_mode=mode,loading_order={},
     stock={passenger={{units=i==0 and count[mode] or 99}}}} end
 end
 s.stock_ship_commercial={service={stations=stations,vehicles={}}}

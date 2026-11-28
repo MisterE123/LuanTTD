@@ -16,7 +16,7 @@ local s={seed=1,day=3,tiles={},stations={[9]=road},topology=8,stock_generated_pr
   stock_rail_stations={[3]={id=3,stock_station_id=0,owner=owner,tiles={physical}}}}
 s.tiles[physical]={rail_station_id=3,owner=owner}
 s.tiles[Sim.id(8,7)]={house=true,source_house={id=0,town=1}}
-local H={W=Sim.W,H=Sim.H,xy=Sim.xy,id=Sim.id,nearest_town=function()return {id=1} end,date=function()return 1950 end}
+local H=setmetatable({nearest_town=function()return {id=1} end,date=function()return 1950 end},{__index=Sim})
 local observed={}
 local ctx={width=Sim.W,height=Sim.H,xy=Sim.xy,house_at=function()return {id=0,town=1} end,
   year=function()return 1950 end,gradual=true}

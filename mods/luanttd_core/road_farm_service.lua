@@ -174,7 +174,7 @@ return function(Sim,Rules,Adapter,Packets,Income,Rating,Station,profile)
       return n
     end
     function B.display_waiting(st,cargo)
-      if not by_id[st.id] then return 0 end
+      if not by_id[st.id] or not pairs_by_cargo[cargo] then return 0 end
       local n=waiting(st,cargo)
       for _,id in ipairs(st.loading_order or {}) do
         local v=s.fleet[id]

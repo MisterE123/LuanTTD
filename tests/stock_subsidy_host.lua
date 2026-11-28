@@ -12,7 +12,7 @@ local Generation=load("campaign_generation")({settings={get=function() return ni
     p:close()
     return names
   end},root:gsub("/$",""),Sim,load("world_setup"))
-local s=Generation.run({width=64,depth=64,seed=1751})
+local s=Generation.run({width=64,depth=64,seed=1751,relief=0,coast=0,towns=4,custom_towns=3})
 local G=load("openttd/town_growth")
 local Rules=load("openttd/subsidy")(G.range,G.chance)
 local Host=load("stock_subsidy_host")(Sim,Rules,load("openttd/town_passengers"),{
