@@ -3,7 +3,7 @@
 local D=dofile(mod.."/openttd/roadside_details.lua")
 local show={"trees","street_lights"}
 local next_=1
-local focus,last_count
+local focus,last_count,settle_at
 local function choose(s,next)
   for id,t in ipairs(s.tiles) do
     if t.roadside==next and t.build=="road" and t.road_town and not t.roadworks and not t.tram
@@ -26,6 +26,9 @@ end
 local function run()
   local p=core.get_player_by_name("SteelReview")
   if not (p and authority and authority.status()=="owned") then core.after(.2,run);return end
+  -- Let the ordinary spawn camera finish before moving to a remote street.
+  if not settle_at then settle_at=core.get_us_time()+5000000 end
+  if core.get_us_time()<settle_at then core.after(.2,run);return end
   local s=assert(OwnerCheckpoint.read())
   local type_=show[next_]
   if not focus or s.tiles[focus.id].roadside~=type_ then

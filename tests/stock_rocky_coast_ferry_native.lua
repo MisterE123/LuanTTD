@@ -112,9 +112,14 @@ function begin()
       end
       assert(moved>0 and generated>=moved,
         "Natural ferry stations failed to credit the original towns' passenger supply")
-      assert(received==paid and accepted==paid,
-        ("Town destination requires one accepted receipt per genuinely delivered passenger: %d/%d/%d")
-          :format(received,accepted,paid))
+      -- DeliverGoods credits the town during each unload slice. Company
+      -- payment settles later, so a checkpoint may land between them.
+      local ship=assert(state.stock_ship_commercial.service.vehicles[p.paid_clock])
+      local payment=ship.load_state and ship.load_state.payment
+      local pending=payment and payment.delivered or 0
+      assert(received==paid+pending and accepted==paid+pending,
+        ("Town passenger receipts %d/%d must match %d paid + %d settling")
+          :format(received,accepted,paid,pending))
       core.log("action",("NATIVE TOWN CARGO: %d passengers allocated out of %d generated"):format(moved,generated))
       if not reopened then storage:set_string("rocky_coast_ferry_qa",core.serialize({paid=paid,arrivals=p.arrivals})) end
       core.log("action",("PASS NATIVE ROCKY FERRY %s: alternative path %d -> %d, %d paid passengers, $%d")

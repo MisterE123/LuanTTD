@@ -111,7 +111,8 @@ if [[ $fixture == tests/stock_steel_mill_layout_native.lua ]]; then
 fi
 printf 'luanttd_qa_rail_ground = %s\n' "${LUANTTD_QA_RAIL_GROUND:-0}" >>"$out/server.conf"
 if [[ ${LUANTTD_QA_ROADSIDE:-0} == 1 ]]; then
-  printf 'bayline_generated_map_width = 128\nbayline_generated_map_depth = 128\nbayline_generated_relief = 0\nbayline_generated_coasts = 0\nbayline_generated_towns = 3\n' >>"$out/server.conf"
+  # The untouched seed needs a large enough city for both RC1 frontage zones.
+  printf 'bayline_generated_map_width = 128\nbayline_generated_map_depth = 128\nbayline_generated_relief = 0\nbayline_generated_coasts = 0\nbayline_generated_rivers = 2\nbayline_generated_towns = 3\nbayline_generated_initial_city_size = 4\n' >>"$out/server.conf"
 fi
 printf 'screen_w = 1200\nscreen_h = 760\nenable_sound = false\nfps_max = 26\nviewing_range = 63\nenable_shaders = false\n' >"$out/client.conf"
 export DISPLAY="127.0.0.1:$display" HOME="$out/home" LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=2

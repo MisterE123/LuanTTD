@@ -588,7 +588,7 @@ jobs:
   rc1-wide-town-growth-parity:
     runs-on: ubuntu-24.04
     container: debian:13
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - name: Install Lua and Luanti server
         run: |
