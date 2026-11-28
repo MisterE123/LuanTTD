@@ -127,7 +127,9 @@ local function check()
     else aim(p,moved_site) end
   end
   if move_ready and hq and hq.origin==moved_site and painted(hq) then
-    local fee=math.floor((cash-80-c.loan)/100)+40
+    -- A new stock company starts with its loan equal to cash. Original
+    -- CalculateCompanyValue floors the resulting net value at one.
+    local fee=math.floor(math.max(1,cash-80-c.loan)/100)+40
     assert(c.cash==cash-80-fee and not s.tiles[site].stock_landmark and not s.tiles[site].owner,"Incorrect relocation")
     exhibit(p,hq.origin)
     core.log("action","PASS NATIVE HQ: real four-parcel Company placement and overlapping relocation")

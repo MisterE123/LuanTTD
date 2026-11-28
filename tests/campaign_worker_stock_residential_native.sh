@@ -30,6 +30,15 @@ if [[ $dock_grove == 1 ]]; then fixture=tests/stock_dock_grove_native.lua; fi
 if [[ $airport_noise == 1 ]]; then fixture=tests/airport_noise_native.lua; fi
 if [[ $canal_dikes == 1 ]]; then fixture=tests/canal_dikes_native.lua; fi
 cat "$fixture" >>"$game/mods/luanttd_core/init.lua"
+if [[ $rebuild == 1 ]]; then
+  # Funding costs $207,031, above the $200,000 loan limit. Give this
+  # disposable company retained earnings, but keep the live quote,
+  # borrowing, fee, town scheduler, and renewal behavior unmodified.
+  file="$game/mods/luanttd_core/sim.lua"
+  sed 's/^  c.loan,c.cash=100000,100000$/  c.loan,c.cash=100000,110000/' "$file" >"$out/qa-sim.lua"
+  grep -q '^  c.loan,c.cash=100000,110000$' "$out/qa-sim.lua"
+  mv "$out/qa-sim.lua" "$file"
+fi
 if [[ $joined_remove == 1 ]]; then
   # Freeze the already-boarded visit at the first real nonzero load.
   # This QA-only copy gives the real client time to commit demolition.
