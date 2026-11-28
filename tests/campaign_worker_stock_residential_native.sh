@@ -68,6 +68,9 @@ luanttd_qa_joined_docks_ui = $([[ $joined_ui == 1 ]] && echo true || echo false)
 luanttd_qa_joined_active_remove = $([[ $joined_remove == 1 ]] && echo true || echo false)
 luanttd_station_noise_level = $([[ $airport_noise == 1 ]] && echo true || echo false)
 CONF
+if [[ $rocky_ferry == 1 ]]; then
+  printf 'bayline_generated_rivers = 2\n' >>"$out/server.conf"
+fi
 printf 'screen_w = 1440\nscreen_h = 900\nenable_sound = false\n' >"$out/client.conf"
 if [[ -n ${BAYLINE_NATIVE_TOOLS:-} ]]; then
   t=$(realpath "$BAYLINE_NATIVE_TOOLS")

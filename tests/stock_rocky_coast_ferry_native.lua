@@ -9,8 +9,8 @@ function begin()
   end
   -- Ordinary dock slopes with occupied catchments on each side of a
   -- natural skerry after RC1 founding and the pregame tide have run.
-  local land_a,land_b,from,to=29757,31026,30269,31538
-  local original_rocks={30267,30266,30777,30776}
+  local land_a,land_b,from,to=42816,45383,43328,45381
+  local original_rocks={43840,44096}
   local Track=dofile(mod.."/openttd/rail_track.lua")
   local Water=dofile(mod.."/openttd/ship_follow.lua")(Track)
   local Terrain=dofile(mod.."/openttd/terrain.lua")
@@ -65,7 +65,7 @@ function begin()
   local raw_distance=setmetatable({stock_rc1_ship_cost=false},{__index=board})
   local dry,short=trace(clear)
   local _,long=trace(raw_distance)
-  assert(short==1510 and long==1597,"Unexpected reference path costs")
+  assert(short==1081 and long==1210,"Unexpected reference path costs")
   local inlet={}
   for _,id in ipairs(original_rocks) do inlet[id]=true end
   local hits=0
@@ -129,26 +129,10 @@ function begin()
     watch(330,false)
     return
   end
-  local dep,axis
-  local u,v=Sim.xy(from)
-  for j=v-3,v+3 do
-    for i=u-3,u+3 do
-      local id=Sim.id(i,j)
-      for direction=0,1 do
-        local d=Net.quote(s,player_name,"depot",id,direction)
-        if d and not s.tiles[d.tiles[1]].stock_water_rocks and not s.tiles[d.tiles[2]].stock_water_rocks then
-          local safe=true
-          for _,tile in ipairs(d.tiles) do
-            if tile==from or Sim.distance(tile,land_a)<3 then safe=false end
-          end
-          if safe then dep,axis=id,direction;break end
-        end
-      end
-      if dep then break end
-    end
-    if dep then break end
-  end
-  assert(dep,"No ship depot placement near the first dock")
+  -- This mouth can return from both berths on the current generated coast.
+  -- The nearest open water also has legal depots that only route one way.
+  local dep,axis=43329,0
+  assert(Net.quote(s,player_name,"depot",dep,axis))
   action({mode="ship",operation="build",kind="dock",tile=land_a},function(a)
     action({mode="ship",operation="build",kind="dock",tile=land_b},function(b)
       action({mode="ship",operation="build",kind="depot",tile=dep,axis=axis},function(d)
