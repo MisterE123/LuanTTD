@@ -1887,3 +1887,33 @@ profile now keep source-style proximity and stop-bay clearance
 without that extra junction guard. This verifies this full supply
 chain and the positive growth gate, not every climate, road
 network, or station layout.
+
+### Complete Food service to a generated snowy Arctic town
+
+In wooded Arctic seed 1767 (Smooth economy, 1985), three company
+trucks use ordinary stops and orders. A Uhl delivers livestock and
+a Thomas delivers wheat from the generated Farm to the generated
+Food Processing Plant. A Perry delivers the resulting Food to the
+town at the snowline. The source uses cargo slots 4, 6 and 11; it
+does not treat Arctic wheat as Temperate grain or Tropic maize.
+Both games credit the first 6 Food into the town's previous-month
+receipt on tick 7,940, opening the growth gate. They match 144
+livestock, 200 wheat and 212 Food delivered by year end, town
+population 1,104, and company cash 79,958,845 in this fixture.
+
+Three source details affect the comparison. `ClearTile_Clear`
+adds the original snow fee to the underlying ground price, so all
+four constructed road drags now match. Power-station chimneys
+allocate real VehicleIDs before drawing their animation phase;
+four effects occupy the first four slots, so the trucks take IDs
+4, 5 and 6 and use the correct economy-day turns. `RoadVehicle::Tick`
+counts running costs for a dispatched truck even while breakdown
+logic holds its movement. This preserves the stock fractional
+money calculation without changing breakdown or routing odds.
+
+The native Luanti worker matches 27,010 RNG/landscape ticks, 361
+daily delivery, receipt, population and cash checks, and seven
+physical map/town/industry checkpoints with three packed reopens.
+This is the validated generated comparison campaign, not a claim
+that the ordinary menu launches Arctic worlds or that every Arctic
+cargo, asset and transport mode is complete.

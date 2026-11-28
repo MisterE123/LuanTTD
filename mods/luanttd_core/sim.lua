@@ -645,8 +645,8 @@ local function machine_rules()
 end
 function M.industry_machinery(s,pregame) return machine_rules().bind(s,pregame) end
 function M.visible_machinery(s,x,z,w,h) return machine_rules().visible(s,x,z,w,h) end
--- Isolated no-company climate authority; never mounted by the ordinary
--- menu campaign. Its sparse indices are remounted from persistent records.
+-- Source climate authority for generated comparison campaigns, including
+-- supported owned road services. Remount sparse indices from saved records.
 M.stock_climate_clock=setmetatable({},{__mode="k"})
 function M.mount_climate_industry_clock(s,Terrain,economy)
   assert(s.stock_climate and s.stock_world_animations and s.stock_generated_profile.initial_landscape,
@@ -1511,10 +1511,12 @@ function M.road_site_clear_cost(t,farm_field)
   if M.is_owned_land(t) then return -M.owned_land_resale() end
   if t.wood then return 20*(type(t.wood)=="table" and t.wood.count or 1) end
   local kind=farm_field and 3 or t.stock_clear_ground or 0
-  if kind==0 then return t.stock_clear_density==0 and 0 or 20 end
-  if kind==2 then return 200 end
-  if kind==3 then return 500 end
-  return 40
+  -- RC1 ClearTile_Clear charges for the underlying ground plus the
+  -- difference between rough and grass when clearing a snow tile.
+  local snow=t.stock_arctic_snow~=nil
+  local price=kind==0 and (t.stock_clear_density==0 and not snow and 0 or 20) or
+    kind==2 and 200 or kind==3 and 500 or 40
+  return price+(snow and 20 or 0)
 end
 -- RC1 CmdBuildBridge shares the dry LandscapeClear dispatch across
 -- road, rail and water bridges. Clear ramps are removed; ClearTileProcs
@@ -3645,7 +3647,8 @@ function M.vehicle_available(s,engine)
     local cargo=M.road_freight_cargo(engine)
     if cargo=="wood" then
       if not M.road_timber_active(s) then return false end
-    elseif not M.road_farm_active(s) then return false end
+    elseif not M.road_farm_active(s) and not (cargo=="livestock" and
+        M.road_climate_industry_active(s) and s.stock_climate.landscape=="arctic") then return false end
     local early=M.vehicles[engine].year~=nil
     local market=s.stock_bus_market
     if not market then return early end
@@ -4037,7 +4040,7 @@ M.road_station_order_should_stop=dofile(module_root.."openttd/station_stop_order
 local rating_runtime,town_passengers,mail_runtime,station_service,paid_ferry,coal_service,rail_coal
 local timber_service,timber_rules,ship_coal
 local farm_service,farm_world
-local farm={tropic_native=setmetatable({},{__mode="k"})}
+local farm={climate={},climate_native=setmetatable({},{__mode="k"})}
 local oil={reports=setmetatable({},{__mode="k"})}
 local goods={ready=setmetatable({},{__mode="k"})}
 local FreightKinds
@@ -4053,9 +4056,11 @@ local coal_day_bindings=setmetatable({},{__mode="k"})
 local function timber_binding(s,force)
   if timber_day_bindings[s] then return timber_day_bindings[s] end
   if M.road_climate_industry_active(s) then
-    local native=farm.tropic_native[s]
-    local industries=native and native.bind(s.stock_worldgen_climate_firms)
-    return farm.tropic_freight.bind(s,{credit=credit,field_board=farm.tropic_field_board(s,industries),
+    local native=farm.climate_native[s]
+    local landscape=s.stock_climate.landscape
+    local profile=farm.climate[landscape]
+    local industries=native and native.bind(s.stock_worldgen_climate_firms,landscape)
+    return profile.freight.bind(s,{credit=credit,field_board=profile.field_board(s,industries),
       industries=industries,external_industry_clock=not not native,stock_tile_animation=not not native,
       modified_catchment=s.stock_modified_catchment~=false,
       town_rights=function(id) return s.stock_town_growth and s.stock_town_growth.towns[id] end})
@@ -4119,7 +4124,7 @@ local function passenger_modules()
     {credit=credit,news=push,coal=coal_binding,
       coal_handles=function(s,v) return M.road_coal_active(s) and coal_service.supported_vehicle(v) end,
       timber=timber_binding,timber_handles=function(s,v)
-        return (M.road_climate_industry_active(s) and farm.tropic_freight.supported_vehicle(v)) or
+        return (M.road_climate_industry_active(s) and farm.climate[s.stock_climate.landscape].freight.supported_vehicle(v)) or
           ((M.road_heavy_active(s) or M.road_bank_active(s)) and goods.mixed and goods.mixed.supported_vehicle(v)) or (M.road_timber_active(s) and timber_service.supported_vehicle(v)) or
           (M.road_farm_active(s) and farm_service and farm_service.supported_vehicle(v)) or
           (M.road_oil_active(s) and oil.service.supported_vehicle(v))
@@ -4439,17 +4444,21 @@ end
 function M.oil_asset_shapes()
   return oil.world and oil.world.visual_sources()
 end
--- Binds native Tropic source industries supplied by the campaign
+-- Binds native Arctic and Tropic source industries supplied by the campaign
 -- authority, independent of UI or asset readiness. Never mix overlapping
 -- commodity owners or initialise a second industry clock.
-function M.mount_tropic_freight(s)
-  if not (s.stock_climate and s.stock_climate.landscape=="tropic") then return end
+function M.mount_climate_freight(s)
+  local climate=s.stock_climate and s.stock_climate.landscape
+  if climate~="arctic" and climate~="tropic" then return end
   if not s.stock_climate_industries then
     if not (s.stock_worldgen_climate_firms and M.stock_climate_clock[s]) then return end
-    farm.tropic_native[s]=dofile(module_root.."climate_industry_freight_view.lua")
+    farm.climate_native[s]=dofile(module_root.."climate_industry_freight_view.lua")
   end
   passenger_modules()
-  if not farm.tropic_freight then
+  local profile=farm.climate[climate]
+  if not profile then
+    profile={}
+    farm.climate[climate]=profile
     local function openttd(name) return dofile(module_root.."openttd/"..name..".lua") end
     local kernel=openttd("station_rating")
     local catchment=openttd("station_catchment")(passenger_rules,kernel,
@@ -4457,30 +4466,35 @@ function M.mount_tropic_freight(s)
     local coal=openttd("coal_industry")(passenger_rules,kernel,catchment,income_rules)
     local rules=openttd("town_climate_industry_rules_rc1")(
       openttd("farm_factory_industry")(passenger_rules,catchment,kernel,income_rules,coal,timber_rules),
-      openttd("town_water_industry_rc1"),openttd("town_food_supply_rc1"),openttd("town_house_acceptance_rc1"),"tropic")
+      openttd("town_water_industry_rc1"),openttd("town_food_supply_rc1"),openttd("town_house_acceptance_rc1"),climate)
     local fields=openttd("farm_factory_fields")(coal)
     local field_world=dofile(module_root.."farm_factory_world.lua")(M,openttd("terrain"),rules,fields,catchment)
-    function farm.tropic_field_board(state,industries)
+    function profile.field_board(state,industries)
       return field_world.field_board(state,{industries=industries or state.stock_climate_industries,exact_grid=true})
     end
-    farm.tropic_field_rules=fields
+    profile.fields=fields
     local adapter=dofile(module_root.."farm_factory_runtime.lua")(rules,fields,
       dofile(module_root.."timber_industry_runtime.lua"),catchment)
-    farm.tropic_freight=dofile(module_root.."road_farm_service.lua")(M,rules,adapter,passenger_rules,income_rules,kernel,rating_runtime,
-      {tag="climate_freight",label="Tropic cargo",storage="stock_climate_industries",
-        vehicles={water="water_uhl",food="food_foster",fruit="fruit_balogh",maize="maize_hereford"},
-        cargo={"fruit","maize","water","food"}, -- Original CargoIDs 4, 6, 9 and 11.
+    profile.freight=dofile(module_root.."road_farm_service.lua")(M,rules,adapter,passenger_rules,income_rules,kernel,rating_runtime,
+      {tag="climate_freight",label=climate=="arctic" and "Arctic cargo" or "Tropic cargo",storage="stock_climate_industries",
+        vehicles=climate=="arctic" and {livestock="livestock_van",wheat="wheat_hereford",food="food_foster"}
+          or {water="water_uhl",food="food_foster",fruit="fruit_balogh",maize="maize_hereford"},
+        cargo=climate=="arctic" and {"livestock","wheat","food"} or {"fruit","maize","water","food"},
 
         conflicts={"stock_farm_industries","stock_timber_industries","stock_oil_industries","stock_heavy_industries","stock_bank_industries"}})
-    farm.climate_rules=rules
+    profile.rules=rules
   end
   town_passengers.start(s)
-  return farm.climate_rules
+  return profile.rules
+end
+function M.mount_tropic_freight(s)
+  if s.stock_climate and s.stock_climate.landscape=="tropic" then return M.mount_climate_freight(s) end
 end
 function M.plant_tropic_fields(s,ind)
   assert(M.road_climate_industry_active(s) and ind and ind.kind=="maize_farm" and s.stock_climate_industries[ind.id]==ind,
     "Field planting requires a source Maize Farm in the mounted Tropic state")
-  return farm.tropic_field_rules.on_built(ind,farm.tropic_field_board(s),
+  local profile=farm.climate.tropic
+  return profile.fields.on_built(ind,profile.field_board(s),
     function() return M.stock_random_u32(s) end)
 end
 function M.mount_farm_world(s,Terrain,asset_ready)
@@ -5105,8 +5119,8 @@ function M.road_timber_active(s)
   return not not (s.road_timber and s.road_stock_house_supply and s.stock_timber_industries and M.road_stock_service_active(s))
 end
 function M.road_climate_industry_active(s)
-  return not not (s.stock_climate and s.stock_climate.landscape=="tropic"
-    and (s.stock_climate_industries or farm.tropic_native[s]) and farm.tropic_freight and M.road_stock_service_active(s))
+  return not not (s.stock_climate and farm.climate[s.stock_climate.landscape]
+    and (s.stock_climate_industries or farm.climate_native[s]) and M.road_stock_service_active(s))
 end
 function M.road_farm_active(s)
   return not not (s.road_farm and s.road_stock_house_supply and s.stock_farm_industries and farm_service and
@@ -6157,13 +6171,17 @@ local function stock_station_day(s,legacy_supply,commercial,coal,freight,timber,
     before=function(v,tick,leave)
       if not stock_managed(s,v) then return end
       local bus=stock_bus(v)
-      if bus and v.running then road_bus_catalog().tick(bus) end
+      -- RoadVehicle::Tick counts a vehicle with the stop bit clear
+      -- before RoadVehController handles breakdowns or movement.
+      if v.running then
+        if bus then road_bus_catalog().tick(bus) end
+        local cargo=M.road_freight_cargo(v.engine)
+        if cargo=="coal" then v.stock_coal_running_ticks=(v.stock_coal_running_ticks or 0)+1 end
+        if cargo=="mail" and v.engine~="mail_van" then v.stock_mail_running_ticks=(v.stock_mail_running_ticks or 0)+1 end
+        if industry_road_cargo[cargo] or goods_engine(v.engine) then v.stock_timber_running_ticks=(v.stock_timber_running_ticks or 0)+1 end
+      end
       if faults and faults.tick(v,tick) then return true end
       if not v.running then return end
-      local cargo=M.road_freight_cargo(v.engine)
-      if cargo=="coal" then v.stock_coal_running_ticks=(v.stock_coal_running_ticks or 0)+1 end
-      if cargo=="mail" and v.engine~="mail_van" then v.stock_mail_running_ticks=(v.stock_mail_running_ticks or 0)+1 end
-      if industry_road_cargo[cargo] or goods_engine(v.engine) then v.stock_timber_running_ticks=(v.stock_timber_running_ticks or 0)+1 end
       if v.route then
         local target,index,vias
         if v.road_order_override and not v.road_return_depot then
@@ -6576,7 +6594,7 @@ function M.daily(s,traverse,tick_pulse,openings)
       local is_timber=industry_truck(v.engine)
       local is_mail=priced_mail(v.engine)
       local enabled=(is_mail and road_mail(s,v)) or (not is_timber and not is_mail and industry.coal) or is_timber and industry.timber and
-        (M.road_climate_industry_active(s) and farm.tropic_freight.supported_vehicle(v)
+        (M.road_climate_industry_active(s) and farm.climate[s.stock_climate.landscape].freight.supported_vehicle(v)
           or M.road_farm_active(s) and farm_engine(v.engine) or M.road_timber_active(s) and timber_engine(v.engine)
           or M.road_oil_active(s) and oil_engine(v.engine) or
             (M.road_heavy_active(s) or M.road_bank_active(s)) and heavy_engine(v.engine))
@@ -6584,7 +6602,7 @@ function M.daily(s,traverse,tick_pulse,openings)
       local resume=is_mail and "stock_mail_resume" or is_timber and "stock_timber_resume" or "stock_coal_resume"
       -- Running-tick cost at the next economy day, not an invented fee
       -- for only moving. Source stores 8-bit corporate money fractions.
-      if not (stock_dates and farm.tropic_native[s]) then M.settle_freight_running_cost(s,v,key) end
+      if not (stock_dates and farm.climate_native[s]) then M.settle_freight_running_cost(s,v,key) end
       if not enabled then
         if v.load_state then abort_stock_stop(s,v) end
         if v.running then
@@ -6664,7 +6682,7 @@ function M.daily(s,traverse,tick_pulse,openings)
             else
               if faults then faults.economy(v,date,automatic) end
               if stock_bus(v) then settle_bus(v)
-              elseif farm.tropic_native[s] then M.settle_freight_running_cost(s,v,"stock_timber_running_ticks",6/8) end
+              elseif farm.climate_native[s] then M.settle_freight_running_cost(s,v,"stock_timber_running_ticks",6/8) end
             end
           elseif calendar and entry.calendar then entry.calendar()
           elseif not calendar and entry.economy then entry.economy(date) end

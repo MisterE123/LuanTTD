@@ -10,6 +10,7 @@ return function(Sim,Terrain,s,live_economy,town_runtime)
   local Commons=o("coal_industry")()
   local Fields=o("farm_factory_fields")(Commons)
   local Specs=o("industry_spec_rc1")
+  local Chimney=o("industry_chimney_effect")
   local Anim=o("world_animation_rc1")
   local Change=live and o("industry_production_change_rc1")
   local hub=s.stock_world_animations
@@ -33,15 +34,16 @@ return function(Sim,Terrain,s,live_economy,town_runtime)
     elseif was then Anim.delete(hub,id,false) end
   end
   if live then
-    local tropic_freight=s.stock_climate.landscape=="tropic"
+    local land=s.stock_climate.landscape
+    local freight=land=="tropic" and {water=true,food=true,fruit=true,maize=true} or
+      land=="arctic" and {food=true,wheat=true,livestock=true}
     for _,v in pairs(s.fleet) do
       assert((v.stock_bus or v.stock_regal) and v.cargo=="passenger"
-        or tropic_freight and v.stock_road_freight and
-          (v.cargo=="water" or v.cargo=="food" or v.cargo=="fruit" or v.cargo=="maize"),
+        or freight and v.stock_road_freight and freight[v.cargo],
         "Unsupported vehicle in the climate industry authority")
     end
     for _,st in pairs(s.stations) do
-      assert(st.mode=="road" and (Sim.road_stop_has(st,"bus") or tropic_freight and Sim.road_stop_has(st,"truck")),
+      assert(st.mode=="road" and (Sim.road_stop_has(st,"bus") or freight and Sim.road_stop_has(st,"truck")),
         "Unsupported station in the climate industry authority")
     end
     assert(live_economy=="frozen" or live_economy=="smooth","Choose a supported climate economy")
@@ -265,9 +267,13 @@ return function(Sim,Terrain,s,live_economy,town_runtime)
       if t.stage==3 then
         t.completed=true
         if t.gfx==8 then
-          -- A fresh unplayed map has room for this puff. Its sprite phase
-          -- consumes one word even though the controlled board has no art.
-          t.stock_chimney_start=random()
+          -- CreateChimneySmoke allocates from the same source VehicleID
+          -- pool as owned vehicles before drawing its sprite phase.
+          local slots=Sim.stock_vehicle_slots(s,1)
+          if slots then
+            t.stock_chimney_start=random()
+            Chimney.add(s,slots[1],id,t.stock_chimney_start)
+          end
         elseif t.gfx==Rules.TOY_FACTORY or t.gfx==Rules.BUBBLE_CATCHER or t.gfx==Rules.TOFFEE then
           t.animation_frame,t.animation_loop=0,0
         elseif t.gfx>=Rules.PLASTIC_FIRST and t.gfx<=Rules.PLASTIC_LAST then

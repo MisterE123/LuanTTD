@@ -21,6 +21,7 @@ return function(F,Water,Food,Houses,climate)
     return k
   end
   local ids={food_process=13}
+  if climate=="arctic" then ids.farm=9 end
   if climate=="tropic" then
     ids.fruit_plantation,ids.maize_farm,ids.water_supply,ids.water_tower=19,24,21,22
   end

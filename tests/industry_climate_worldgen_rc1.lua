@@ -38,6 +38,7 @@ local smooth_close=dofile(fp.."rc1-native-climate-industry-smooth-closure.lua")
 local smooth_bus=dofile(fp.."rc1-native-climate-industry-smooth-bus.lua")
 local smooth_water=dofile(fp.."rc1-native-climate-industry-smooth-water.lua")
 local smooth_chain=dofile(fp.."rc1-native-climate-industry-smooth-food-chain.lua")
+local arctic_food=dofile(fp.."rc1-native-climate-industry-arctic-food.lua")
 local function fold(h,...)
   for i=1,select("#",...) do h=(h*65599+select(i,...))%2147483647 end
   return h
@@ -46,20 +47,20 @@ local function live_industries(s,Calendar,climate,w,settings,fixture,economy)
   economy=economy or "frozen"
   s.stock_extra_tree_placement=settings
   local industry_clock
-  local chain=fixture.chain
+  local chain,arctic=fixture.chain,fixture.arctic
   local water=fixture.water~=nil or chain~=nil
-  local transport=fixture.bus or fixture.water or chain
-  local owner="Tropic buses"
+  local transport=fixture.bus or fixture.water or chain or arctic
+  local owner=arctic and "Arctic road service" or "Tropic buses"
   local bus,near,far
   local motion,frames,visits=1,0,0
   local fleet,gate,last_gate,gate_count,first_growth={},1,nil,0,nil
   local function mount()
-    S.mount_road_bus_market(s,Calendar,1985,false,false)
+    S.mount_road_bus_market(s,Calendar,1985,false,false,arctic and {livestock_uhl=true})
     S.mount_stock_town_growth(s,Live,true)
     S.mount_coastal_flood(s)
     industry_clock=S.mount_climate_industry_clock(s,T,economy)
     if transport then
-      if water then assert(S.mount_tropic_freight(s)) end
+      if water or arctic then assert(S.mount_climate_freight(s)) end
       S.mount_road_faults(s,o("road_breakdowns"),m("road_faults_runtime"),1,
         {kernel=o("road_depot_service"),interval=150,percent=false})
       s.road_regal_enabled,s.road_mail=true,true
@@ -143,39 +144,70 @@ local function live_industries(s,Calendar,climate,w,settings,fixture,economy)
           apply(q)
         end
       end
-      if water then roads({{55,30,55,52,1,6380},{55,52,66,52,0,2730},{66,52,66,62,1,1515}}) end
-      local depot=water and cell(55,29) or cell(49,37)
-      local direction=water and 1 or 0
-      apply(S.stock_road_terminal_plan(s,owner,depot,{kind="depot",dir=direction}))
-      local function stop(x,z,axis)
-        local id=cell(x,z)
-        apply(S.stock_road_stop_area_plan(s,owner,id,id,{kind=water and "truck" or "bus",
-          dir=axis or direction,through=true,adjacent=true}))
-        return assert(s.tiles[id].station)
-      end
-      if water then near,far=stop(55,32),stop(66,61) else near,far=stop(47,37),stop(43,37) end
       local function buy(key,cargo,garage,first,last,words)
         local v=assert(S.purchase(s,owner,key,cargo,nil,garage))
         assert(S.add_order(s,owner,v,first) and S.add_order(s,owner,v,last))
         -- This native company explicitly sets OrderNonStopFlag::NonStop.
-        if chain then for _,o_ in ipairs(s.fleet[v].orders) do o_.non_stop=1 end end
+        if chain or arctic then for _,o_ in ipairs(s.fleet[v].orders) do o_.non_stop=1 end end
         assert(S.toggle(s,owner,v))
         eq("after purchasing and ordering "..key,s.passenger_rating_rng,words)
         return v
       end
-      local bus_model=chain and "water_balogh" or water and "water_uhl" or "leopard_bus"
-      bus=buy(bus_model,water and "water" or "passenger",depot,water and near or far,water and far or near,
-        chain and chain.rng[1] or transport.rng)
-      if chain then
-        fleet.water=bus
-        roads({{120,32,120,67,1,8830},{71,67,120,67,0,11630},{71,64,71,67,1,325}})
-        local garage=cell(120,31)
-        apply(S.stock_road_terminal_plan(s,owner,garage,{kind="depot",dir=1}))
-        local crop,mill,city=stop(120,33,1),stop(76,67,0),stop(70,64,0)
-        fleet.fruit=buy("fruit_uhl","fruit",garage,crop,mill,chain.rng[2])
-        fleet.maize=buy("maize_thomas","maize",garage,crop,mill,chain.rng[3])
-        fleet.food=buy("food_perry","food",garage,mill,city,chain.rng[4])
+      if arctic then
+        roads(arctic.roads)
+        local garage=cell(98,39)
+        apply(S.stock_road_terminal_plan(s,owner,garage,{kind="depot",dir=2}))
+        local function truck_stop(x,z,axis)
+          local id=cell(x,z)
+          apply(S.stock_road_stop_area_plan(s,owner,id,id,{kind="truck",dir=axis,through=true,adjacent=true}))
+          return assert(s.tiles[id].station)
+        end
+        local crop,mill,town=truck_stop(95,63,0),truck_stop(107,34,0),truck_stop(99,25,1)
+        fleet.livestock=buy("livestock_uhl","livestock",garage,crop,mill,arctic.rng[1])
+        fleet.wheat=buy("wheat_thomas","wheat",garage,crop,mill,arctic.rng[2])
+        fleet.food=buy("food_perry","food",garage,mill,town,arctic.rng[3])
+        for i,key in ipairs({"livestock","wheat","food"}) do
+          assert(s.fleet[fleet[key]].stock_pool_id==arctic.slots[i])
+        end
+      else
+        if water then roads({{55,30,55,52,1,6380},{55,52,66,52,0,2730},{66,52,66,62,1,1515}}) end
+        local depot=water and cell(55,29) or cell(49,37)
+        local direction=water and 1 or 0
+        apply(S.stock_road_terminal_plan(s,owner,depot,{kind="depot",dir=direction}))
+        local function stop(x,z,axis)
+          local id=cell(x,z)
+          apply(S.stock_road_stop_area_plan(s,owner,id,id,{kind=water and "truck" or "bus",
+            dir=axis or direction,through=true,adjacent=true}))
+          return assert(s.tiles[id].station)
+        end
+        if water then near,far=stop(55,32),stop(66,61) else near,far=stop(47,37),stop(43,37) end
+        local bus_model=chain and "water_balogh" or water and "water_uhl" or "leopard_bus"
+        bus=buy(bus_model,water and "water" or "passenger",depot,water and near or far,water and far or near,
+          chain and chain.rng[1] or transport.rng)
+        if chain then
+          fleet.water=bus
+          roads({{120,32,120,67,1,8830},{71,67,120,67,0,11630},{71,64,71,67,1,325}})
+          local garage=cell(120,31)
+          apply(S.stock_road_terminal_plan(s,owner,garage,{kind="depot",dir=1}))
+          local crop,mill,city=stop(120,33,1),stop(76,67,0),stop(70,64,0)
+          fleet.fruit=buy("fruit_uhl","fruit",garage,crop,mill,chain.rng[2])
+          fleet.maize=buy("maize_thomas","maize",garage,crop,mill,chain.rng[3])
+          fleet.food=buy("food_perry","food",garage,mill,city,chain.rng[4])
+        end
       end
+    elseif arctic and fleet.food and tick%74==22 then
+      local function paid(cargo)
+        local v=assert(s.fleet[fleet[cargo]])
+        return v.delivered+(v.load_state and v.load_state.payment and v.load_state.payment.delivered or 0)
+      end
+      local town=assert(s.stock_town_growth.towns[4])
+      local food=town.received[5] or {}
+      last_gate={paid("livestock"),paid("wheat"),paid("food"),food.new_act or 0,food.old_act or 0,
+        town.growing and 1 or 0,town.population,s.companies[owner].cash}
+      if town.growing and not first_growth then first_growth=tick end
+      gate=fold(gate,tick,unpack(last_gate))
+      gate_count=gate_count+1
+      if arctic.service[tick] then eq("native Arctic receipts and growth at "..tick,last_gate,arctic.service[tick]) end
     elseif bus and chain then
       if tick%74==22 then
         local function paid(cargo)
@@ -306,7 +338,7 @@ local function live_industries(s,Calendar,climate,w,settings,fixture,economy)
     end
     S.daily(s,nil,check)
   end
-  assert(ticks==days*74 and maps==(chain and 7 or days==120 and 5 or 8) and reopen==(days==120 and 2 or 3))
+  assert(ticks==days*74 and maps==((chain or arctic) and 7 or days==120 and 5 or 8) and reopen==(days==120 and 2 or 3))
   eq(climate.." full live RNG and landscape cursor",{digest},{fixture.trace})
   if fixture.openings then assert(opens==#fixture.openings) end
   if fixture.closures then assert(closes==#fixture.closures) end
@@ -316,6 +348,12 @@ local function live_industries(s,Calendar,climate,w,settings,fixture,economy)
     eq("Final native four-route delivery and growth state",last_gate,chain.final)
     print(("PASS generated RC1 Tropic complete food + water chain: %d native days, growth tick %d, population %d")
       :format(gate_count,first_growth,last_gate[10]))
+  elseif arctic then
+    eq("Native Arctic town gate throughout the freight year",{gate_count,gate,first_growth},
+      {arctic.count,arctic.trace,arctic.first})
+    eq("Final native three-route delivery and growth state",last_gate,arctic.final)
+    print(("PASS generated RC1 Arctic livestock, wheat and food: %d native days, growth tick %d, population %d")
+      :format(gate_count,first_growth,last_gate[7]))
   elseif transport then
     eq("Stock motion and loading on the generated map",{frames,motion,visits},
       {transport.frames,transport.motion,10})
@@ -325,31 +363,36 @@ local function live_industries(s,Calendar,climate,w,settings,fixture,economy)
   print(("PASS live %s RC1 %s (tree setting %d): %d exact ticks, %d snapshots, %d reopens, %d test openings, %d test closures")
     :format(economy,climate,settings,ticks,maps,reopen,opens,closes))
 end
+local function generated_board(climate,seed,coverage,w,relief,amount,pre)
+  local Generator={next_random=TG.next_random,describe=Clear.describe}
+  function Generator.generate(opts)
+    local raw=TG.generate(opts)
+    local prepared=Raster.prepare(raw,{desert_coverage=coverage,snow_coverage=coverage})
+    local river,stats=River.generate(prepared,TG.next_random,{rc1=true,original=false,terrain=T,
+      terrain_type=relief,amount_of_rivers=amount,tree_placer=0,climate_rules=Climate})
+    return Clear.generate(river,TG.next_random),stats
+  end
+  local s=Campaign.landscape(S,T,Generator,{width=w,depth=w,seed=seed,terrain_type=relief,
+    quantity_sea_lakes=0,tgen_smoothness=1,water_borders=0,variety=0,freeform_edges=true,
+    landscape=climate,rng_state=TG.startup_rng(seed)})
+  local profile=s.stock_generated_profile
+  if pre then eq(climate.." before towns",
+    {s.stock_climate.snowline or 10,unpack(profile.terrain_rng)},{pre[4],pre[5],pre[6]}) end
+  s.stock_world_animations=o("world_animation_rc1").new()
+  s.stock_pool_authority=true
+  local made,why=Campaign.towns(S,T,s,Generator,World,Names,G,B,{layout="original",
+    growth_setting=2,difficulty=3,custom_count=1,larger_towns=4,separation=20,
+    initial_city_size=2,year=1985},roots)
+  assert(made,why)
+
+  return s,Generator
+end
 local proper=selection or arg and tonumber(arg[1]) or 0
 for i,r in ipairs(dofile(fp.."rc1-climate-town-start.lua")) do
   if proper==0 or i==proper then
     local climate,seed,coverage,w,relief,amount,pre,post,map,towns=unpack(r)
-    local Generator={next_random=TG.next_random,describe=Clear.describe}
-    function Generator.generate(opts)
-      local raw=TG.generate(opts)
-      local prepared=Raster.prepare(raw,{desert_coverage=coverage,snow_coverage=coverage})
-      local river,stats=River.generate(prepared,TG.next_random,{rc1=true,original=false,terrain=T,
-        terrain_type=relief,amount_of_rivers=amount,tree_placer=0,climate_rules=Climate})
-      return Clear.generate(river,TG.next_random),stats
-    end
-    local s=Campaign.landscape(S,T,Generator,{width=w,depth=w,seed=seed,terrain_type=relief,
-      quantity_sea_lakes=0,tgen_smoothness=1,water_borders=0,variety=0,freeform_edges=true,
-      landscape=climate,rng_state=TG.startup_rng(seed)})
+    local s,Generator=generated_board(climate,seed,coverage,w,relief,amount,pre)
     local profile=s.stock_generated_profile
-    eq(climate.." before towns",
-      {s.stock_climate.snowline or 10,unpack(profile.terrain_rng)},{pre[4],pre[5],pre[6]})
-    s.stock_world_animations=o("world_animation_rc1").new()
-    s.stock_pool_authority=true
-    local made,why=Campaign.towns(S,T,s,Generator,World,Names,G,B,{layout="original",
-      growth_setting=2,difficulty=3,custom_count=1,larger_towns=4,separation=20,
-      initial_city_size=2,year=1985},roots)
-    assert(made,why)
-
     local ref=dofile(fp.."rc1-native-climate-generated-industries.lua")[i]
     assert(climate==ref.climate and seed==ref.seed)
     eq("actual industry phase entry",{w,w,profile.initial_land_count,unpack(profile.town_rng)},ref.before)
@@ -480,4 +523,26 @@ for i,r in ipairs(dofile(fp.."rc1-climate-town-start.lua")) do
     end
 
   end
+end
+
+if proper==0 or proper==5 then
+  local climate,w,seed="arctic",128,1767
+  local s,Generator=generated_board(climate,seed,40,w,3,0)
+  local Calendar=o("stock_engine_calendar")
+  m("generated_climate_industry_phase_rc1")(S,T,TG.next_random).generate(s,{town_runtime=Live})
+  s.road_stock_loading,s.road_stock_clock,s.road_stock_house_supply,s.road_economy=true,true,true,true
+  s.road_junction_clearance,s.road_bay_build=true,true
+  s.stock_pool_authority=true
+  s.stock_extra_tree_placement=2
+  S.mount_road_bus_market(s,Calendar,1985,false,false)
+  S.mount_stock_town_growth(s,Live,true)
+  S.mount_coastal_flood(s)
+  local profile=s.stock_generated_profile
+  profile.industry_rng=profile.climate_industry_rng
+  Campaign.forests(S,T,s,Generator,o("tree_worldgen"),2)
+  S.stock_world_launch(s,Calendar)
+  local runtime,board=m("climate_startup_industry_visits_rc1")(S,T,s)
+  S.prepare_initial_landscape(s,Live,board,nil,runtime)
+  for i=0,3 do assert(s.stock_effect_vehicles[i],"Source chimney slot missing") end
+  live_industries(assert(Codec.decode(Codec.encode(s))),Calendar,climate,w,2,arctic_food,"smooth")
 end
