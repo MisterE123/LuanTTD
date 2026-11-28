@@ -48,3 +48,44 @@ local confirmed=assert(markup:match("(bulldoze_%d+_%d+);Remove signal"))
 assert(U.fields(p,form,{[confirmed]=true}) and not api.rail_build.signal_details(id) and s.tiles[id].rail_tracks==1)
 assert(cash.cash==99925)
 print("PASS choose either valid direction, flip free, remove through confirmation, stale replay cannot spend")
+
+-- The worker's quote and the rendered tiles arrive independently.
+-- A valid hover can precede the new rail or outlive its removal.
+local now,request,arrow=10
+core.get_us_time=function()return now end
+core.register_entity=function()end
+core.add_entity=function(_,name)
+  assert(name=="luanttd_core:signal_approach_arrow")
+  arrow={get_pos=function(self)return self.pos end,set_pos=function(self,pos)self.pos=pos end,
+    set_rotation=function(self,r)self.rot=r end,remove=function(self)self.pos=nil end}
+  return arrow
+end
+api.authority_handoff=true
+api.trackworks=Lab
+api.worker_signal_client={observe=function(_,receive)request=receive;return true end}
+local selector=load("tile_selector")(api)
+local function hud()
+  -- Same order as world.hud: use the worker-backed UI then draw locally.
+  selector.signal(p,id,U.signal_arrow(p,id))
+end
+hud()
+assert(request and not arrow)
+request({value={track=Track.X,choices={td8={price=65}}}})
+s.tiles[id].rail_tracks=nil
+hud()
+assert(not arrow,"Worker quote must not draw on missing rail")
+s.tiles[id].rail_tracks=1
+hud()
+local first=assert(arrow)
+assert(first.pos and first.rot.y==math.pi/2)
+s.tiles[id].rail_tracks=2
+hud()
+assert(not first.pos,"An old X-track arrow must not persist on replacement Y track")
+s.tiles[id].rail_tracks=1
+hud()
+local again=assert(arrow)
+assert(again~=first and again.pos)
+s.tiles[id].rail_tracks=nil
+hud()
+assert(not again.pos,"Removed rail must clear a cached arrow even with a live quote")
+print("PASS signal HUD tolerates ahead-of-client and stale worker hover quotes")

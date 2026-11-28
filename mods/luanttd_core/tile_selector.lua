@@ -42,6 +42,7 @@ return function(api)
     end,
   })
 
+  local signal_yaw={[0]=-math.pi/2,[1]=0,[2]=math.pi/2,[3]=math.pi}
   local arrow_name="luanttd_core:signal_approach_arrow"
   core.register_entity(arrow_name,{
     initial_properties={visual="mesh",mesh="bl_signal_approach_arrow.obj",
@@ -111,19 +112,34 @@ return function(api)
     return name,state_by_player[name]
   end
 
+  local function hide_signal(bucket)
+    remove(bucket.signal);bucket.signal=nil
+  end
+
   function X.signal(player,id,dir)
     local name,bucket=state_for(player)
     local item=bucket.signal
-    if not id or dir==nil then remove(item);bucket.signal=nil;return end
     local td
     if type(dir)=="table" then td=dir.td;dir=dir.dir end
-    if item and item.id==id and item.dir==dir and item.td==td and item.object:get_pos() then return end
-    local x,z=Sim.xy(id)
+    local yaw=signal_yaw[dir]
+    if not id or yaw==nil then hide_signal(bucket);return end
+    -- The worker can quote a newer (or older) tile than this client
+    -- has received. Only project an arrow onto the same local piece.
+    local tile=S.tiles[id]
+    local bits=tile and tile.rail_tracks
+    local trackdir=td or Track.diagonal_trackdir(dir)
+    if type(bits)~="number" or not Track.valid_trackdir(trackdir)
+        or not Track.has(bits,Track.track(trackdir)) or Track.tracks_overlap(bits)
+        or tile.rail_station_id or tile.rail_waypoint_id or tile.rail_depot_dir
+        or tile.rail_span_id or tile.level_crossing then hide_signal(bucket);return end
     local shape,base=api.terrain.tile(id)
-    local grade,level=api.trackworks.surface(shape,base,S.tiles[id].rail_tracks)
-    if not grade then remove(item);bucket.signal=nil;return end
+    if shape==nil or base==nil then hide_signal(bucket);return end
+    if item and item.id==id and item.dir==dir and item.td==td and item.bits==bits
+        and item.shape==shape and item.base==base and item.object:get_pos() then return end
+    local grade,level=api.trackworks.surface(shape,base,bits)
+    if not grade then hide_signal(bucket);return end
+    local x,z=Sim.xy(id)
     local pos={x=2*x+.5,y=level+(grade==0 and .78 or 1.20),z=2*z+.5}
-    local yaw=({[0]=-math.pi/2,[1]=0,[2]=math.pi/2,[3]=math.pi})[dir]
     if td then
       local a,b,dx,dz
       if api.render and api.render.rail_diagonal_pose then a,b,dx,dz=api.render.rail_diagonal_pose(id,td,.5) end
@@ -139,7 +155,7 @@ return function(api)
     end
     item.object:set_pos(pos)
     item.object:set_rotation({x=0,y=yaw,z=0})
-    item.id,item.dir,item.td=id,dir,td
+    item.id,item.dir,item.td,item.bits,item.shape,item.base=id,dir,td,bits,shape,base
   end
 
   function X.show(player,id,state)
