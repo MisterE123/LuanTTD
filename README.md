@@ -5,6 +5,8 @@ An OpenTTD port for Luanti, played in a native 3D world. The target is
 The [State of the Port](docs/PORTING.md) tracks what works, which behaviors
 still use the 14.1 reference, and what is missing.
 
+**Luanti Game Jam 2026:** [Participation and play notes](JAM2026.md).
+
 ## Install and play
 
 1. Install Luanti 5.10 or newer. No other game or mods are needed.
@@ -71,7 +73,9 @@ OpenTTD options in its config supply the generator defaults.
 
 ## License
 
-LuanTTD's integrated game code is GPL-2.0-only. See [LICENSE](LICENSE),
-[NOTICE](docs/NOTICE.md) and [asset credits](art/README.md).
+LuanTTD's integrated game code is GPL-2.0-only. Original project media
+use the same license unless separately credited. See [LICENSE](LICENSE),
+the [license and source inventory](docs/NOTICE.md),
+[art provenance](art/README.md), and [music and sound credits](docs/STOCK_AUDIO.md).
 It includes Lua ports of source logic, not the OpenTTD executable or
 commercial graphics. It does not open OpenTTD saves yet.

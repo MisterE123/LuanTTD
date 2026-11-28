@@ -1,8 +1,11 @@
-# Editable fleet prototypes
+# LuanTTD visual asset sources and credits
 
-Ten original Blender files and matching OBJ files. These are style sketches
-made from newly constructed geometry and an original palette, not recreations
-of particular upstream game sprites. No upstream sprites or assets are included.
+The original project visuals fall under [the repository license](../LICENSE)
+unless identified separately. This directory keeps editable Blender sources
+and individual provenance notes. Runtime meshes, textures and menu images
+are generated from project originals; relevant scripts are linked below.
+See the [license and source inventory](../docs/NOTICE.md) for audio and
+other bundled materials.
 
 The baseline official OpenGFX and OpenGFX2 graphics sets and zBase use GPL,
 not Creative Commons. We used OpenTTD + OpenGFX privately for gameplay
@@ -57,8 +60,7 @@ run `python3 tools/build_town_streets.py` after regenerating road textures.
 
 The two short arrival and fare sounds are original synthesizer scores
 in `tools/build_service_sounds.py`, rendered to mono Ogg Vorbis for Luanti.
-No OpenTTD sound assets are included. Set `bayline_service_sounds = false`
-to mute the milestone cues independently of the client master volume.
+These cues are separate from the [licensed OpenSFX/OpenMSX audio](../docs/STOCK_AUDIO.md).
 
 - [SH/Hendry 25 and UU 37 (editable diesel fleet)](rail_early_diesels.md)
 
