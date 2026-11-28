@@ -170,7 +170,7 @@ function G.update_rate(t,stations,setting,active)
   if t.custom_growth then return t.growth_rate end
   active=active or G.active_stations(t,stations)
   local last=t.growth_rate
-  t.growth_rate=G.normal_rate(t,active,setting)
+  t.growth_rate=stations and stations.rate and stations.rate(t,active,setting) or G.normal_rate(t,active,setting)
   t.grow_counter=G.adjust_counter(t.grow_counter,t.growth_rate,last)
   return t.growth_rate
 end

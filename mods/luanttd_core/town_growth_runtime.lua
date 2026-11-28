@@ -5,6 +5,7 @@ local path=(core and core.get_modpath and core.get_modpath("luanttd_core") and c
   or assert(source and source:sub(2):match("^(.+[\\/])"),"Cannot locate stock town assets")
 return function(Sim,Terrain,G,B,H,rule_only_roots)
   local W={}
+  local Jam=dofile(path.."jam_town_growth.lua")(G)
   W.reconstruction=dofile(path.."road_reconstruction_world.lua")(Sim,Terrain,G,
     dofile(path.."openttd/road_reconstruction.lua"),dofile(path.."openttd/road_slope.lua"),
     dofile(path.."openttd/rail_track.lua"),dofile(path.."openttd/slope.lua"),
@@ -43,8 +44,14 @@ return function(Sim,Terrain,G,B,H,rule_only_roots)
         (at(s.bridge_above,id) or at(s.rail_bridge_above,id) or at(s.aqueduct_above,id))) or
       (not above_tunnel and underground(s,id))
   end
-  local function clear_levels(s,id,allow_cover,allow_coast,allow_steep,below_bridge)
+  local function clear_levels(s,id,allow_cover,allow_coast,allow_steep,below_bridge,vacated)
     local tile=at(s.tiles,id)
+    if vacated and vacated[id] then
+      local x,z=Sim.xy(id)
+      local slope,base,top=Terrain.tile(s.corner_grid,x,z)
+      if slope and slope<16 then return top,slope,base end
+      return
+    end
     if allow_cover and not allow_steep and tile and tile.build=="road" and Sim.town_clear_road_tip(s,id,false) then
       local x,z=Sim.xy(id)
       local slope,base,top=Terrain.tile(s.corner_grid,x,z)
@@ -60,12 +67,16 @@ return function(Sim,Terrain,G,B,H,rule_only_roots)
     local slope,base,top=Terrain.tile(s.corner_grid,x,z)
     if slope and (slope<16 or allow_steep) and (not coast or Sim.town_clear_coast(s,id,false)) then return top,slope,base end
   end
-  local function board(s,allow_cover)
+  local function board(s,allow_cover,vacated)
     return {
       tile=function(x,z)
         local id=Sim.id(x,z)
         local t=at(s.tiles,id)
         if not t then return end
+        if vacated and vacated[id] then
+          local top,slope=clear_levels(s,id,allow_cover,allow_cover,nil,nil,vacated)
+          return top and {kind="clear",slope=slope,max_z=top*8} or {kind="object",protected=true}
+        end
         local p=protected(s,id,t)
         if not p and not t.site and not t.house and not t.wood then
           if t.build=="road" or t.build=="road_station" and not t.road_stop_pair then
@@ -81,14 +92,19 @@ return function(Sim,Terrain,G,B,H,rule_only_roots)
         end
         return {kind=t.terrain=="water" and "water" or t.house and "house" or "object",protected=true}
       end,
-      clear_quote=function(x,z,kind) return kind=="house" and clear_levels(s,Sim.id(x,z),allow_cover,allow_cover)~=nil end,
+      clear_quote=function(x,z,kind) return kind=="house" and clear_levels(s,Sim.id(x,z),allow_cover,allow_cover,nil,nil,vacated)~=nil end,
       house_supported=function(id) return style(id)~=nil end,
       house_roadtypes=HouseRoadTypes.on_board(Sim,s),
     }
   end
   function W.eligible_site(s,x,z) return clear_levels(s,Sim.id(x,z)) end
 
-  local services=dofile(path.."town_station_services.lua")(Sim).view
+  local service_view=dofile(path.."town_station_services.lua")(Sim).view
+  local function services(s,...)
+    local views=service_view(s,...)
+    if s.jam_town_growth and s.jam_town_growth.service then views.rate=Jam.rate end
+    return views
+  end
   function W.start(s)
     if s.stock_town_growth then
       assert(s.stock_town_growth.version==1,"Unsupported town growth save")
@@ -424,6 +440,29 @@ return function(Sim,Terrain,G,B,H,rule_only_roots)
     year=year or Sim.date(s)
     local receipt=Rebuild.visit(t,h,house_style,true,word,year)
     if not receipt then return end
+    local experiment=s.jam_town_growth and s.jam_town_growth.renovation
+    local planned
+    if experiment then
+      local vacated={}
+      for _,p in ipairs(parts) do vacated[p.id]=true end
+      local shadow=setmetatable({num_houses=t.num_houses-1,radii=G.radii(t.num_houses-1),
+        house_counts={},unique={}}, {__index=t})
+      for k,v in pairs(t.house_counts or {}) do shadow.house_counts[k]=v end
+      for _,p in ipairs(parts) do
+        local hid=p.record.id
+        shadow.house_counts[hid]=(shadow.house_counts[hid] or 1)-1
+      end
+      local unique=uniqueness(h.id)
+      for k,v in pairs(t.unique or {}) do if k~=unique then shadow.unique[k]=v end end
+      local target=receipt.replace or Jam.rebuild_target(t,h,house_style)
+      local candidate=board(s,s.stock_generated_profile,vacated)
+      local policy=s.stock_road_town_policy
+      planned=B.house(shadow,candidate,target.x,target.z,
+        climate_options(s,{year=year,allow_roads=not policy or policy.allow_town_roads~=false}),random)
+      if not planned or not names.inspect(Sim,planned,function(tile)
+        return clear_levels(s,tile,s.stock_generated_profile,s.stock_generated_profile,nil,nil,vacated)
+      end,style(planned.id)) then return end
+    end
     -- OWNER_TOWN clears the complete building. No company can be
     -- billed or get a demolishing-company reputation adjustment.
     for _,p in ipairs(parts) do
@@ -435,7 +474,9 @@ return function(Sim,Terrain,G,B,H,rule_only_roots)
     end
     s.topology=s.topology+1
     local target=receipt.replace
-    if target then
+    if planned then
+      assert(commit(s,t,planned,services(s),tick,nil),"Preflighted town renovation did not commit")
+    elseif target then
       local policy=s.stock_road_town_policy
       local proposal=B.house(t,board(s,s.stock_generated_profile),target.x,target.z,
         climate_options(s,{year=year,allow_roads=not policy or policy.allow_town_roads~=false}),random)
@@ -453,7 +494,7 @@ return function(Sim,Terrain,G,B,H,rule_only_roots)
     -- OnTick_Town visits the same ordered towns even when no build is
     -- due. G.tick supplies the town when its countdown actually expires;
     -- share one callback and the lazy board for this source tick.
-    local function attempt(t)
+    local function attempt(t,max_steps)
       -- OnTick_Town runs before OnTick_Station on this source tick;
       -- an unused stop due for destruction is still in the sign index.
       view=view or services(s,false,tick-1)
@@ -466,7 +507,7 @@ return function(Sim,Terrain,G,B,H,rule_only_roots)
       local proposal,extra_built=B.grow(t,brd,climate_options(s,{year=year or Sim.date(s),allow_roads=not not expand,
         build_on_slopes=not policy or policy.build_on_slopes~=false,
         allow_level_crossings=not policy or policy.allow_town_level_crossings~=false,
-        extra_house=expand and write or nil}),random)
+        extra_house=expand and write or nil,max_steps=max_steps}),random)
       if not proposal then return not not extra_built end
       if proposal.kind=="house" then return write(proposal) or not not extra_built end
       local id=Sim.id(proposal.x,proposal.z)
@@ -495,7 +536,11 @@ return function(Sim,Terrain,G,B,H,rule_only_roots)
       end
       return true
     end
-    for _,id in ipairs(state.order) do G.tick(state.towns[id],attempt) end
+    local advance=attempt
+    if ordinary and s.jam_town_growth and s.jam_town_growth.retry then
+      advance=function(t) return Jam.retry(t,attempt) end
+    end
+    for _,id in ipairs(state.order) do G.tick(state.towns[id],advance) end
   end
   return W
 end

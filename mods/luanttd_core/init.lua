@@ -56,6 +56,11 @@ else
 end
 if type(S)~="table" or S.version~=1 then error("Unsupported LuanTTD save; use a fresh world.") end
 local profile=S.stock_generated_profile
+-- The jam build turns on its named growth rules in newly generated games.
+-- An existing or detached reference world keeps its saved stock rules.
+if generated_world and profile and not qa.local_replay and not qa.authoritative_boot then
+  S.jam_town_growth={service=true,retry=true,renovation=true}
+end
 local world_area=profile and profile.width*profile.depth or 0
 assert(not checkpoint or world_area>=128^2,
   "The campaign checkpoint does not describe a wide campaign.")

@@ -258,10 +258,11 @@ return function(G,catalog,climate_catalog)
 
   -- RC1 GrowTownAtRoad: construction is distinct from the traversal.
   -- The visit may move the current tile through a road bridge/tunnel.
-  function B.walk(t,board,x,z,roads,random,visit)
+  function B.walk(t,board,x,z,roads,random,visit,max_steps)
     local from
     local m=t.layout=="better" and 2 or grid[t.layout] and 1 or 4
     local budget=10+floor(t.num_houses*m/9)
+    if max_steps then budget=math.min(budget,max_steps-1) end
     for _=0,budget do
       local q=board.tile(x,z)
       if disallowed(q) then return end
@@ -305,7 +306,7 @@ return function(G,catalog,climate_catalog)
       if road(board.tile(x,z))~=0 then
         return B.walk(t,board,x,z,opts.allow_roads,random,function(t,b,u,v,q,rb,from,rand)
           return B.visit(t,b,u,v,q,rb,from,opts,rand)
-        end)
+        end,opts.max_steps)
       end
       x,z=x+delta[1],z+delta[2]
     end
