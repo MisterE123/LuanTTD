@@ -2,7 +2,7 @@ local p="mods/luanttd_core/openttd/"
 local F=dofile(p.."tree_worldgen.lua")
 local Slope=dofile(p.."slope.lua")
 local G=dofile(p.."terragenesis.lua")(Slope)
-local Clear=dofile(p.."terragenesis_clear.lua")
+local Clear=dofile(p.."terragenesis_clear_rc1.lua")
 local function eq(a,b) assert(a==b,tostring(a).." != "..tostring(b)) end
 
 -- Fail closed on protected, occupied, unsuitable and totally unknown terrain.
@@ -21,8 +21,11 @@ for _,class in ipairs{1,2,3,4,5,7,8,9,10} do
   assert(not F.can_plant({class=class,ground=0},true))
 end
 
+-- Keep the integrated raster on the RC1 clear pipeline. Exact algorithm
+-- comparisons live in tree_worldgen_upstream.py.
 local base=Clear.generate(G.generate({
   width=64,depth=64,seed=1751,rng_state=G.startup_rng(1751),terrain_type=3,
+  quantity_sea_lakes=0,water_borders=15,tgen_smoothness=1,freeform_edges=true,
 }),G.next_random)
 local function tile(x,z)
   local c,w,g,rocks=Clear.describe(base.tile(x,z))
@@ -34,12 +37,12 @@ local none=F.generate(board,base.rng_after,G.next_random,{tree_placer=0})
 eq(none.stats.random_draws,0);eq(none.stats.tiles,0)
 eq(none.rng_after[1],base.rng_after[1]);eq(none.rng_after[2],base.rng_after[2])
 local orig=F.generate(board,base.rng_after,G.next_random,{tree_placer=1,map_height_limit=30})
-eq(orig.stats.groups,2);eq(orig.stats.base_attempts,378);eq(orig.stats.same_height_attempts,0)
-eq(orig.stats.tiles,229);eq(orig.stats.shore_tiles,24)
+eq(orig.stats.groups,3);eq(orig.stats.base_attempts,378);eq(orig.stats.same_height_attempts,0)
+eq(orig.stats.tiles,283);eq(orig.stats.shore_tiles,29)
 local improved=F.generate(board,base.rng_after,G.next_random,{map_height_limit=30})
-eq(improved.stats.groups,2);eq(improved.stats.base_attempts,126);eq(improved.stats.same_height_attempts,342)
-eq(improved.stats.tiles,243);eq(improved.stats.total_trees,608);eq(improved.stats.shore_tiles,21)
-eq(improved.stats.random_draws,2479);eq(improved.rng_after[1],2766909149);eq(improved.rng_after[2],878102892)
+eq(improved.stats.groups,3);eq(improved.stats.base_attempts,126);eq(improved.stats.same_height_attempts,459)
+eq(improved.stats.tiles,305);eq(improved.stats.total_trees,779);eq(improved.stats.shore_tiles,20)
+eq(improved.stats.random_draws,3601);eq(improved.rng_after[1],3321510183);eq(improved.rng_after[2],3379241372)
 local seen={}
 improved.each(function(x,z,b)
   eq(b.class,4)
@@ -50,6 +53,6 @@ improved.each(function(x,z,b)
   b.type=999
   eq(improved.tree(x,z).type,clone.type)
 end)
-eq(base.rng_after[1],3351320871);eq(base.rng_after[2],3998776434)
+eq(base.rng_after[1],1701313460);eq(base.rng_after[2],1347844237)
 assert(not improved.tree(65,1) and not improved.tree(1,1))
 print("PASS forest placement is seeded, typed, unique, protected and immutable")

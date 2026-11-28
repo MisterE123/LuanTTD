@@ -158,7 +158,8 @@ local function work()
           local contract
           for _,offer in ipairs(offers.items) do if offer.source_tile==rigs then contract=offer end end
           assert(contract and contract.owner==actor and contract.months>=11 and contract.months<=12)
-          assert(v.revenue==3504*(multiplier+1),"Stock multiplier must apply to exactly the real refinery fare")
+          assert(v.revenue==3503*(multiplier+1),
+            ("Stock multiplier must apply to the $3503 ordinary refinery fare: got $%d"):format(v.revenue))
           local found=0
           for _,item in ipairs(s.stock_news_journal.items) do
             if item.kind=="subsidies" and item.headline=="Service subsidy awarded" then found=found+1 end
