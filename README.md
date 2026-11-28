@@ -7,6 +7,23 @@ still use the 14.1 reference, and what is missing.
 
 **Luanti Game Jam 2026:** [Participation and play notes](JAM2026.md).
 
+## About this tech demo
+
+A ChatGPT Dot developed LuanTTD in November 2026 under MisterE's direction.
+It translated OpenTTD algorithms into Lua and adapted them to run in Luanti.
+MisterE also requested Luanti-specific features, including street-level
+sightseeing. The result is a playable 3D tech demo, not a complete
+replacement for OpenTTD.
+
+The Dot made original 3D assets for the port using Blender and procedural
+modeling tools, with OpenTTD as a visual reference where applicable.
+The soundtrack and stock effects come from OpenMSX and OpenSFX, the freely
+licensed OpenTTD base sets. Some Luanti-specific effects were made for LuanTTD.
+Upstream licenses and attribution are retained; see the
+[license and source inventory](docs/NOTICE.md) for the terms and credits.
+
+Anyone who wants to continue development is welcome to fork the project.
+
 ## Install and play
 
 1. Install Luanti 5.10 or newer. No other game or mods are needed.
