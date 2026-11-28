@@ -2,7 +2,7 @@
 -- OpenTTD 14.1: table/engines.h: MR/ROV #116–118, table/pricebase.h,
 -- engine.cpp::GetCost, RoadVehicle::{Tick,OnNewEconomyDay},
 -- vehicle.cpp::DecreaseVehicleValue and company_cmd.cpp.
--- The four original temperate buses, with the MkII row pinned to OpenTTD 16.0-RC1.
+-- The original buses, with rows #119–122 pinned to OpenTTD 16.0-RC1.
 local B={}
 local floor=math.floor
 local original={
@@ -18,9 +18,20 @@ local original={
   [119]={engine="foster_mk2_bus",name="Foster MkII Superbus",image=34,capacity=40,source_speed=255,
     life=15,base_life=80,intro_after_1920=32142,weight_quarters=100,power_tens_hp=25,
     purchase_factor=160,running_factor=240},
+  [120]={engine="ploddyphut_mk1_bus",name="Ploddyphut MkI Bus",image=51,capacity=30,source_speed=112,
+    life=15,base_life=40,intro_after_1920=9132,weight_quarters=42,power_tens_hp=9,
+    purchase_factor=120,running_factor=91,climate="toyland"},
+  [121]={engine="ploddyphut_mk2_bus",name="Ploddyphut MkII Bus",image=51,capacity=35,source_speed=192,
+    life=15,base_life=40,intro_after_1920=18993,weight_quarters=60,power_tens_hp=15,
+    purchase_factor=140,running_factor=171,climate="toyland"},
+  [122]={engine="ploddyphut_mk3_bus",name="Ploddyphut MkIII Bus",image=51,capacity=38,source_speed=240,
+    life=15,base_life=80,intro_after_1920=32873,weight_quarters=90,power_tens_hp=25,
+    purchase_factor=160,running_factor=240,climate="toyland"},
 }
-local ids={bus=116,leopard_bus=117,foster_bus=118,foster_mk2_bus=119}
-B.order={"bus","leopard_bus","foster_bus","foster_mk2_bus"}
+local ids={bus=116,leopard_bus=117,foster_bus=118,foster_mk2_bus=119,
+  ploddyphut_mk1_bus=120,ploddyphut_mk2_bus=121,ploddyphut_mk3_bus=122}
+B.order={"bus","leopard_bus","foster_bus","foster_mk2_bus",
+  "ploddyphut_mk1_bus","ploddyphut_mk2_bus","ploddyphut_mk3_bus"}
 B.BUY_BASE,B.RUN_BASE=14000,1600
 B.CAPACITY=original[116].capacity
 B.DEPRECIATION_INTERVAL=8

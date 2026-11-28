@@ -38,6 +38,7 @@ local smooth_close=dofile(fp.."rc1-native-climate-industry-smooth-closure.lua")
 local smooth_bus=dofile(fp.."rc1-native-climate-industry-smooth-bus.lua")
 local smooth_water=dofile(fp.."rc1-native-climate-industry-smooth-water.lua")
 local smooth_chain=dofile(fp.."rc1-native-climate-industry-smooth-food-chain.lua")
+local toy_passengers=dofile(fp.."rc1-native-climate-industry-toyland-bus.lua")
 local arctic_food=dofile(fp.."rc1-native-climate-industry-arctic-food.lua")
 local function fold(h,...)
   for i=1,select("#",...) do h=(h*65599+select(i,...))%2147483647 end
@@ -47,15 +48,15 @@ local function live_industries(s,Calendar,climate,w,settings,fixture,economy)
   economy=economy or "frozen"
   s.stock_extra_tree_placement=settings
   local industry_clock
-  local chain,arctic=fixture.chain,fixture.arctic
+  local chain,arctic,toy=fixture.chain,fixture.arctic,fixture.toy_bus
   local water=fixture.water~=nil or chain~=nil
-  local transport=fixture.bus or fixture.water or chain or arctic
-  local owner=arctic and "Arctic road service" or "Tropic buses"
+  local transport=fixture.bus or fixture.water or chain or arctic or toy
+  local owner=arctic and "Arctic road service" or toy and "Toyland bus" or "Tropic buses"
   local bus,near,far
   local motion,frames,visits=1,0,0
   local fleet,gate,last_gate,gate_count,first_growth={},1,nil,0,nil
   local function mount()
-    S.mount_road_bus_market(s,Calendar,1985,false,false,arctic and {livestock_uhl=true})
+    S.mount_road_bus_market(s,Calendar,1985,false,false,arctic and {livestock_uhl=true} or toy and {ploddyphut_mk2_bus=true})
     S.mount_stock_town_growth(s,Live,true)
     S.mount_coastal_flood(s)
     industry_clock=S.mount_climate_industry_clock(s,T,economy)
@@ -153,7 +154,19 @@ local function live_industries(s,Calendar,climate,w,settings,fixture,economy)
         eq("after purchasing and ordering "..key,s.passenger_rating_rng,words)
         return v
       end
-      if arctic then
+      if toy then
+        local garage=cell(90,13)
+        apply(S.stock_road_terminal_plan(s,owner,garage,{kind="depot",dir=3}))
+        local function stop(x)
+          local id=cell(x,12)
+          apply(S.stock_road_stop_area_plan(s,owner,id,id,{kind="bus",dir=0,through=true,adjacent=true}))
+          return assert(s.tiles[id].station)
+        end
+        near,far=stop(82),stop(89)
+        bus=buy("ploddyphut_mk2_bus","passenger",garage,near,far,toy.rng)
+        local v=s.fleet[bus]
+        assert(v.stock_pool_id==0 and S.vehicle_capacity(v)==35)
+      elseif arctic then
         roads(arctic.roads)
         local garage=cell(98,39)
         apply(S.stock_road_terminal_plan(s,owner,garage,{kind="depot",dir=2}))
@@ -195,6 +208,24 @@ local function live_industries(s,Calendar,climate,w,settings,fixture,economy)
           fleet.food=buy("food_perry","food",garage,mill,city,chain.rng[4])
         end
       end
+    elseif toy and bus and tick%74==22 then
+      local v=assert(s.fleet[bus])
+      local town=assert(s.stock_town_growth.towns[3])
+      local function station(id)
+        local st=assert(s.stations[id])
+        local waiting=0
+        for _,p in ipairs((st.stock or {}).passenger or {}) do waiting=waiting+p.units end
+        return waiting,st.passenger_rating_state and st.passenger_rating_state.rating or o("station_rating").initial
+      end
+      local a,ar=station(near)
+      local b,br=station(far)
+      local co=s.companies[owner]
+      local delivered=co.paid_units+(v.load_state and v.load_state.payment and v.load_state.payment.delivered or 0)
+      last_gate={delivered,2,town.growing and 1 or 0,town.population,a,ar,b,br,co.cash}
+      if town.growing and not first_growth then first_growth=tick end
+      gate=fold(gate,tick,unpack(last_gate))
+      gate_count=gate_count+1
+      eq("native Toyland service and growth at "..tick,last_gate,toy.service[tick])
     elseif arctic and fleet.food and tick%74==22 then
       local function paid(cargo)
         local v=assert(s.fleet[fleet[cargo]])
@@ -224,7 +255,7 @@ local function live_industries(s,Calendar,climate,w,settings,fixture,economy)
         gate_count=gate_count+1
         if chain.service[tick] then eq("native four-route receipts and growth at "..tick,last_gate,chain.service[tick]) end
       end
-    elseif bus then
+    elseif bus and not toy then
       local v=assert(s.fleet[bus])
       local frame=S.road_motion_frame(s,v)
       local c=assert(v.road_speed_state or v.road_stop_motion)
@@ -338,7 +369,7 @@ local function live_industries(s,Calendar,climate,w,settings,fixture,economy)
     end
     S.daily(s,nil,check)
   end
-  assert(ticks==days*74 and maps==((chain or arctic) and 7 or days==120 and 5 or 8) and reopen==(days==120 and 2 or 3))
+  assert(ticks==days*74 and maps==((chain or arctic or toy) and 7 or days==120 and 5 or 8) and reopen==(days==120 and 2 or 3))
   eq(climate.." full live RNG and landscape cursor",{digest},{fixture.trace})
   if fixture.openings then assert(opens==#fixture.openings) end
   if fixture.closures then assert(closes==#fixture.closures) end
@@ -354,6 +385,12 @@ local function live_industries(s,Calendar,climate,w,settings,fixture,economy)
     eq("Final native three-route delivery and growth state",last_gate,arctic.final)
     print(("PASS generated RC1 Arctic livestock, wheat and food: %d native days, growth tick %d, population %d")
       :format(gate_count,first_growth,last_gate[7]))
+  elseif toy then
+    eq("Native town gate throughout the Toyland bus year",{gate_count,gate,first_growth},
+      {toy.count,toy.trace,toy.first})
+    eq("Final native Toyland passenger receipts and growth",last_gate,toy.final)
+    print(("PASS generated RC1 Toyland bus and town growth: %d native days, growth tick %d, %d paid passengers")
+      :format(gate_count,first_growth,last_gate[1]))
   elseif transport then
     eq("Stock motion and loading on the generated map",{frames,motion,visits},
       {transport.frames,transport.motion,10})
@@ -525,24 +562,39 @@ for i,r in ipairs(dofile(fp.."rc1-climate-town-start.lua")) do
   end
 end
 
-if proper==0 or proper==5 then
-  local climate,w,seed="arctic",128,1767
-  local s,Generator=generated_board(climate,seed,40,w,3,0)
-  local Calendar=o("stock_engine_calendar")
-  m("generated_climate_industry_phase_rc1")(S,T,TG.next_random).generate(s,{town_runtime=Live})
-  s.road_stock_loading,s.road_stock_clock,s.road_stock_house_supply,s.road_economy=true,true,true,true
-  s.road_junction_clearance,s.road_bay_build=true,true
-  s.stock_pool_authority=true
-  s.stock_extra_tree_placement=2
-  S.mount_road_bus_market(s,Calendar,1985,false,false)
-  S.mount_stock_town_growth(s,Live,true)
-  S.mount_coastal_flood(s)
-  local profile=s.stock_generated_profile
-  profile.industry_rng=profile.climate_industry_rng
-  Campaign.forests(S,T,s,Generator,o("tree_worldgen"),2)
-  S.stock_world_launch(s,Calendar)
-  local runtime,board=m("climate_startup_industry_visits_rc1")(S,T,s)
-  S.prepare_initial_landscape(s,Live,board,nil,runtime)
-  for i=0,3 do assert(s.stock_effect_vehicles[i],"Source chimney slot missing") end
-  live_industries(assert(Codec.decode(Codec.encode(s))),Calendar,climate,w,2,arctic_food,"smooth")
+-- Positive 365-day service on the broader generated climate lanes.
+for _,lane in ipairs({
+  {5,"arctic",1767,3,arctic_food},
+  {6,"toyland",1751,1,toy_passengers},
+}) do
+  local which,climate,seed,relief,fixture=unpack(lane)
+  if proper==0 or proper==which then
+    local w=128
+    local s,Generator=generated_board(climate,seed,40,w,relief,0)
+    local Calendar=o("stock_engine_calendar")
+    m("generated_climate_industry_phase_rc1")(S,T,TG.next_random).generate(s,{town_runtime=Live})
+    s.road_stock_loading,s.road_stock_clock,s.road_stock_house_supply,s.road_economy=true,true,true,true
+    s.road_junction_clearance,s.road_bay_build=true,true
+    s.stock_extra_tree_placement=2
+    S.mount_road_bus_market(s,Calendar,1985,false,false)
+    S.mount_stock_town_growth(s,Live,true)
+    S.mount_coastal_flood(s)
+    local profile=s.stock_generated_profile
+    profile.industry_rng=profile.climate_industry_rng
+    Campaign.forests(S,T,s,Generator,o("tree_worldgen"),2)
+    S.stock_world_launch(s,Calendar)
+    local runtime,board=m("climate_startup_industry_visits_rc1")(S,T,s)
+    S.prepare_initial_landscape(s,Live,board,nil,runtime)
+    if climate=="arctic" then
+      for i=0,3 do assert(s.stock_effect_vehicles[i],"Source chimney slot missing") end
+      assert(not s.stock_bus_market.models[121])
+    else
+      for i=1,3 do
+        local key="ploddyphut_mk"..i.."_bus"
+        assert(s.stock_bus_market.models[119+i])
+        assert(not S.stock_road_offer(s,key),"Missing final vehicle art must not pass the release gate")
+      end
+    end
+    live_industries(assert(Codec.decode(Codec.encode(s))),Calendar,climate,w,2,fixture,"smooth")
+  end
 end

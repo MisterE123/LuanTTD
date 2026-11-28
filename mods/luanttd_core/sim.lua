@@ -3450,6 +3450,12 @@ M.vehicles[craighead]=road_freight_catalog().offer(craighead)
 table.insert(M.vehicle_order,#M.vehicle_order-4,craighead)
 M.vehicles.foster_mk2_bus={name="Foster MkII Superbus",mode="road",cost=8750,speed=255,capacity=40,year=2008,development=true}
 M.vehicle_order[#M.vehicle_order+1]="foster_mk2_bus"
+M.vehicles.ploddyphut_mk1_bus={name="Ploddyphut MkI Bus",mode="road",speed=112,capacity=30,development=true,stock_only_bus=true}
+M.vehicle_order[#M.vehicle_order+1]="ploddyphut_mk1_bus"
+M.vehicles.ploddyphut_mk2_bus={name="Ploddyphut MkII Bus",mode="road",speed=192,capacity=35,development=true,stock_only_bus=true}
+M.vehicle_order[#M.vehicle_order+1]="ploddyphut_mk2_bus"
+M.vehicles.ploddyphut_mk3_bus={name="Ploddyphut MkIII Bus",mode="road",speed=240,capacity=38,development=true,stock_only_bus=true}
+M.vehicle_order[#M.vehicle_order+1]="ploddyphut_mk3_bus"
 for _,key in ipairs(road_freight_catalog().road_order) do
   local old=M.vehicles[key]
   M.vehicles[key]=road_freight_catalog().offer(key)
@@ -3500,7 +3506,8 @@ local function allowed(engine,cargo)
   if cargo=="water" or cargo=="food" or cargo=="fruit" or cargo=="maize" or cargo=="wheat" then
     return road_freight_catalog().climate(engine) and M.road_freight_cargo(engine)==cargo
   end
-  if engine=="leopard_bus" or engine=="foster_bus" or engine=="foster_mk2_bus" then return cargo=="passenger" end
+  if engine=="leopard_bus" or engine=="foster_bus" or engine=="foster_mk2_bus"
+      or (M.vehicles[engine] and M.vehicles[engine].stock_only_bus) then return cargo=="passenger" end
   if mail_engine(engine) then return cargo=="mail" end
   if coal_engine(engine) then return cargo=="coal" end
   if road_freight_catalog().farm(engine) or road_freight_catalog().additional(engine) or road_freight_catalog().climate(engine) then return M.road_freight_cargo(engine)==cargo end
@@ -3552,6 +3559,11 @@ function M.mount_road_bus_market(s,Calendar,starting_year,has_foster,has_craighe
     market.models[r.stock_id]=market.models[r.stock_id] or assert(Calendar.prepare_original(r,market.settings))
   end
   market.models[119]=market.models[119] or assert(Calendar.prepare(119,market.settings))
+  if market.settings.climate=="toyland" then
+    for stock_id=120,122 do
+      market.models[stock_id]=market.models[stock_id] or assert(Calendar.prepare(stock_id,market.settings))
+    end
+  end
   for _,key in ipairs(road_freight_catalog().climate_roster(market.settings.climate)) do
     local row=road_freight_catalog().row(key)
     market.models[row.stock_id]=market.models[row.stock_id] or assert(Calendar.prepare_original(row,market.settings))
@@ -3581,7 +3593,8 @@ function M.stock_road_offer(s,engine,date)
   local id=market and (road_bus_catalog().stock_id(engine) or e and e.stock_engine_id)
   if not id or not market.models[id] then return end
   if engine=="foster_bus" and not M.foster_art_ready(s) then return end
-  if engine=="foster_mk2_bus" and not (extra_road_art[s] and extra_road_art[s][engine]) then return end
+  if (engine=="foster_mk2_bus" or e and e.stock_only_bus)
+      and not (extra_road_art[s] and extra_road_art[s][engine]) then return end
   return assert(M.engine_calendar.snapshot(market.models[id],date or market.epoch+s.day))
 end
 function M.vehicle_offer(s,engine)
@@ -3668,7 +3681,7 @@ function M.vehicle_available(s,engine)
     return not not (M.road_stock_service_active(s) and model and model.public)
   end
   local e=M.vehicles[engine]
-  if not e or M.date(s)<e.year then return false end
+  if not e or e.stock_only_bus or M.date(s)<e.year then return false end
   return not not (not e.development or
     (engine=="mail_van" and s.road_mail and s.road_stock_house_supply) or
     (engine=="coal_tipper" and M.road_coal_active(s)) or
@@ -3692,6 +3705,7 @@ function M.stock_vehicle_slots(s,count)
   local Pool=M.stock_identity_pool()
   local used,limit={},0xFF000
   for id in pairs(s.stock_effect_vehicles or {}) do Pool.occupy(used,id,limit) end
+  for id in pairs(s.stock_climate_bubbles or {}) do Pool.occupy(used,id,limit) end
   for id,v in pairs(s.fleet or {}) do
     Pool.occupy(used,v.stock_pool_id or id-1,limit)
   end

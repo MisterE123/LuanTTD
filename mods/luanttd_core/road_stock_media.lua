@@ -2,6 +2,9 @@
 local M={}
 M.models={
   foster_mk2_bus="stock_foster_mk2_bus",
+  ploddyphut_mk1_bus="stock_ploddyphut_mk1_bus",
+  ploddyphut_mk2_bus="stock_ploddyphut_mk2_bus",
+  ploddyphut_mk3_bus="stock_ploddyphut_mk3_bus",
   iron_mps="stock_mps_iron_ore_truck",iron_uhl="stock_uhl_iron_ore_truck",iron_chippy="stock_chippy_iron_ore_truck",
   steel_balogh="stock_balogh_steel_truck",steel_uhl="stock_uhl_steel_truck",steel_kelling="stock_kelling_steel_truck",
   valuables_balogh="stock_balogh_armoured_truck",valuables_uhl="stock_uhl_armoured_truck",valuables_foster="stock_foster_armoured_truck",

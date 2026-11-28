@@ -15,6 +15,9 @@ local bus={
   [117]={stock_id=117,name="Hereford Leopard Bus",intro_after_1920=16071,decay_speed=20,life=15,base_life=30,climates=7},
   [118]={stock_id=118,name="Foster Bus",intro_after_1920=24107,decay_speed=20,life=15,base_life=40,climates=7},
   [119]={stock_id=119,name="Foster MkII Superbus",intro_after_1920=32142,decay_speed=20,life=15,base_life=80,climates=7},
+  [120]={stock_id=120,name="Ploddyphut MkI Bus",intro_after_1920=9132,decay_speed=20,life=15,base_life=40,climates=8},
+  [121]={stock_id=121,name="Ploddyphut MkII Bus",intro_after_1920=18993,decay_speed=20,life=15,base_life=40,climates=8},
+  [122]={stock_id=122,name="Ploddyphut MkIII Bus",intro_after_1920=32873,decay_speed=20,life=15,base_life=80,climates=8},
 }
 for _,r in pairs(bus) do r.vehicle_type=E.VEH_ROAD;r.retire_early=0 end
 local function copy(t)

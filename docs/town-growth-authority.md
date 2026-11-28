@@ -1917,3 +1917,29 @@ physical map/town/industry checkpoints with three packed reopens.
 This is the validated generated comparison campaign, not a claim
 that the ordinary menu launches Arctic worlds or that every Arctic
 cargo, asset and transport mode is complete.
+
+### An owned bus grows a normally generated Toyland town
+
+The generated 128×128 Toyland seed 1751 uses Improved initial trees,
+Smooth economy, and an unmodified 1985 bus service. Two ordinary
+drive-through stops on existing municipal roads and a stock
+Ploddyphut MkII carry passengers for a year. The served town first
+enters the growing state at tick 3,574. By year end the company has
+delivered 823 passengers, the town has 1,285 residents, and the
+company has 79,990,470 in cash. The final queues and ratings are
+515/12 waiting and 158/172, respectively.
+
+The Ploddyphut MkI, MkII and MkIII vehicle and calendar data come
+from the original RC1 `table/engines.h` rows 120–122. Stock stop
+ratings record the bus's catalog speed even when its first load is
+empty. Bubble effects and the owned bus now draw from one physical
+VehicleID pool like `CreateEffectVehicle` on RC1, so simultaneous
+bubble decisions use the original RNG order. Effect ownership and
+slot release are independent of what's visible in Luanti.
+
+The worker matches all 27,010 RNG and tile-cursor ticks, 361 daily
+samples of paid passengers, both station queues and ratings, town
+growth and cash, and seven snapshots covering the map, towns,
+industries, market and physical bubble vehicles. It reopens packed
+state three times. This proves one operating Toyland route, not a
+released Toyland selector or the unfinished climate-specific art.

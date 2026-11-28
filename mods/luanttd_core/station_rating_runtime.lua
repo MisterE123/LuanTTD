@@ -93,10 +93,9 @@ return function(Sim,Kernel,Packets)
   local R={day_ticks=Kernel.day_ticks,random_u32=random_u32,random_range=mul_high,truncate=truncate}
   local base=core and core.get_modpath and core.get_modpath("luanttd_core") or "mods/luanttd_core"
   local history=dofile(base.."/openttd/station_acceptance_history.lua")
-  -- Cache units from the authored engines, shared in value with road YAPF.
-  -- The Town Flyer uses stock MPS Regal 112 / 2; the other visual road models
-  -- are LuanTTD variants. Vehicle purchase date is our build date.
-  local max_speed={bus=112,coach=144,leopard_bus=176,foster_bus=224,foster_mk2_bus=255,mail_van=96,truck=96}
+  -- RC1 GoodsEntry records the loading vehicle's stock maximum speed.
+  -- Share the roster with YAPF so a new bus is eligible to attract cargo.
+  local max_speed=dofile(base.."/road_stock_speeds.lua")
 
   local function goods(s,st)
     local g=st.passenger_rating_state

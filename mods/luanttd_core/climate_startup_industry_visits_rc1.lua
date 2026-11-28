@@ -70,9 +70,8 @@ return function(Sim,Terrain,s,live_economy,town_runtime)
       return base*8+Slope.pixel(x%16,z%16,slope)
     end
     spawn_bubble=function(x,z,direction)
-      local id=0
-      while pool[id] do id=id+1 end
-      pool[id]=Bubble.new(x,z,direction,height)
+      local slots=Sim.stock_vehicle_slots(s,1)
+      if slots then pool[slots[1]]=Bubble.new(x,z,direction,height) end
     end
     local function catcher(x,z)
       local id=Sim.id(x+1,z+1)
